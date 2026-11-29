@@ -39,7 +39,12 @@
           <div class="plan-actions">
             <button class="btn" type="submit">Sign in</button>
             <button id="sign-up" type="button">Create account</button>
+            <button id="forgot-password" type="button">Forgot password?</button>
           </div>
+        </form>
+        <form id="password-reset-form" class="card" hidden>
+          <label>New password <input id="new-password" type="password" autocomplete="new-password" minlength="6" required /></label>
+          <button class="btn" type="submit">Reset password</button>
         </form>
         <div id="account-signed-in" hidden>
           <div id="account-name"></div>

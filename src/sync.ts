@@ -46,6 +46,16 @@ export async function signUp(email: string, password: string): Promise<boolean> 
   return Boolean(data.session);
 }
 
+export async function requestPasswordReset(email: string, redirectTo: string): Promise<void> {
+  const { error } = await configuredClient().auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) throw error;
+}
+
+export async function updatePassword(password: string): Promise<void> {
+  const { error } = await configuredClient().auth.updateUser({ password });
+  if (error) throw error;
+}
+
 export async function signOut(): Promise<void> {
   const { error } = await configuredClient().auth.signOut();
   if (error) throw error;

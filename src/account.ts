@@ -1,6 +1,6 @@
 import {
   acceptFriend, createProfile, fetchMaps, fetchRelationships, getSession, removeFriend,
-  requestFriend, signIn, signOut, signUp, watchSession,
+  requestFriend, requestPasswordReset, signIn, signOut, signUp, updatePassword, watchSession,
 } from "./sync";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -11,7 +11,9 @@ export async function setupAccount(onReady: (id: string, username: string) => Pr
   const session = await getSession();
   watchSession(session?.user.id ?? null);
   const authForm = $<HTMLFormElement>("auth-form");
+  const resetForm = $<HTMLFormElement>("password-reset-form");
   const signedIn = $("account-signed-in");
+  const resetFlow = new URLSearchParams(window.location.search).has("password-reset");
 
   async function run(action: () => Promise<void>) {
     status.textContent = "";
@@ -24,6 +26,30 @@ export async function setupAccount(onReady: (id: string, username: string) => Pr
 
   const email = () => $<HTMLInputElement>("auth-email").value.trim();
   const password = () => $<HTMLInputElement>("auth-password").value;
+  $("forgot-password").addEventListener("click", () => void run(async () => {
+    const emailInput = $<HTMLInputElement>("auth-email");
+    if (!emailInput.reportValidity()) return;
+    const resetUrl = new URL(window.location.href);
+    resetUrl.searchParams.set("password-reset", "");
+    resetUrl.hash = "";
+    await requestPasswordReset(email(), resetUrl.toString());
+    status.textContent = "If an account exists for that email, a password reset link has been sent.";
+  }));
+  resetForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void run(async () => {
+      if (!session) throw new Error("This password reset link is invalid or expired. Request another link.");
+      await updatePassword($<HTMLInputElement>("new-password").value);
+      resetForm.hidden = true;
+      signedIn.hidden = false;
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("password-reset");
+      cleanUrl.searchParams.delete("code");
+      cleanUrl.hash = "";
+      window.history.replaceState(null, "", `${cleanUrl.pathname}${cleanUrl.search}`);
+      status.textContent = "Your password has been updated.";
+    });
+  });
   authForm.addEventListener("submit", (event) => {
     event.preventDefault();
     void run(async () => { await signIn(email(), password()); window.location.reload(); });
@@ -38,12 +64,16 @@ export async function setupAccount(onReady: (id: string, username: string) => Pr
     window.location.reload();
   }));
 
-  authForm.hidden = Boolean(session);
-  signedIn.hidden = !session;
+  authForm.hidden = Boolean(session) || resetFlow;
+  resetForm.hidden = !resetFlow || !session;
+  signedIn.hidden = !session || resetFlow;
   if (!session) {
-    status.textContent = "Sign in to import and share your map.";
+    status.textContent = resetFlow
+      ? "This password reset link is invalid or expired. Request another link."
+      : "Sign in to import and share your map.";
     return;
   }
+  if (resetFlow) status.textContent = "Choose a new password.";
 
   $("account-name").textContent = session.user.email ?? "Signed in";
   const maps = await fetchMaps();
